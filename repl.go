@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/LeeringFish/pokedexcli/internal/apiclient"
 )
 
 func startRepl() {
 	scanner := bufio.NewScanner(os.Stdin)
-	cmds := getCommands()
+	replConfig := config{next: &apiclient.FirstLocationURL}
+	cmds := getCommands(&replConfig)
 
 	for {
 		fmt.Print("Pokedex > ")
