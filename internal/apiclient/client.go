@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+
+	"github.com/LeeringFish/pokedexcli/internal/pokecache"
 )
 
 var FirstLocationURL = "https://pokeapi.co/api/v2/location-area/"
+var cache = pokecache.NewCache(30000)
 
 type Response struct {
 	Next     *string `json:"next"`
@@ -17,20 +20,27 @@ type Response struct {
 }
 
 func GetLocationPage(url *string) ([]string, string, string) {
-	res, err := http.Get(*url)
-	if err != nil {
-		return nil, "", ""
-	}
+	cached, ok, prev, next := cache.Get(url)
+	var body []byte
 
-	body, err := io.ReadAll(res.Body)
-	defer res.Body.Close()
+	if ok {
+		body = cached
+	} else {
+		res, err := http.Get(*url)
+		if err != nil {
+			return nil, "", ""
+		}
 
-	if res.StatusCode > 299 || err != nil {
-		return nil, "", ""
+		body, err = io.ReadAll(res.Body)
+		defer res.Body.Close()
+
+		if res.StatusCode > 299 || err != nil {
+			return nil, "", ""
+		}
 	}
 
 	r := Response{}
-	err = json.Unmarshal(body, &r)
+	err := json.Unmarshal(body, &r)
 	if err != nil {
 		return nil, "", ""
 	}
@@ -40,12 +50,24 @@ func GetLocationPage(url *string) ([]string, string, string) {
 		results = append(results, result.Name)
 	}
 
-	var next, prev string
-	if r.Next != nil {
+	if !ok && r.Next != nil {
 		next = *r.Next
+
 	}
-	if r.Previous != nil {
+	if !ok && r.Previous != nil {
 		prev = *r.Previous
+	}
+
+	if !ok {
+		if r.Next != nil {
+			next = *r.Next
+		}
+
+		if r.Previous != nil {
+			prev = *r.Previous
+		}
+
+		cache.Add(url, body, next, prev)
 	}
 
 	return results, next, prev

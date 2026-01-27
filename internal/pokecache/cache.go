@@ -15,6 +15,8 @@ type Cache struct {
 type cacheEntry struct {
 	createdAt time.Time
 	val       []byte
+	previous  string
+	next      string
 }
 
 func NewCache(interval time.Duration) Cache {
@@ -23,6 +25,26 @@ func NewCache(interval time.Duration) Cache {
 	go cache.reapLoop()
 
 	return cache
+}
+
+func (c Cache) Add(key *string, value []byte, prev string, next string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.entries[*key] = cacheEntry{createdAt: time.Now(), val: value, previous: prev, next: next}
+}
+
+func (c Cache) Get(key *string) ([]byte, bool, string, string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	entry, ok := c.entries[*key]
+
+	if !ok {
+		return nil, ok, "", ""
+	}
+
+	return entry.val, ok, entry.previous, entry.next
 }
 
 func (c Cache) reapLoop() {
