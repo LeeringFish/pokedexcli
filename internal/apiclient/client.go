@@ -20,7 +20,7 @@ type Response struct {
 }
 
 func GetLocationPage(url *string) ([]string, string, string) {
-	cached, ok, prev, next := cache.Get(url)
+	cached, ok, prev, next := cache.Get(*url)
 	var body []byte
 
 	if ok {
@@ -67,7 +67,7 @@ func GetLocationPage(url *string) ([]string, string, string) {
 			prev = *r.Previous
 		}
 
-		cache.Add(url, body, next, prev)
+		cache.Add(*url, body, next, prev)
 	}
 
 	return results, next, prev
